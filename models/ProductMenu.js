@@ -1,9 +1,9 @@
 import mongoose from 'mongoose';
 
-// ✅ Review Schema
+//  Review Schema
 const reviewSchema = new mongoose.Schema(
   {
-    user: {          // Supabase backend me 'user_name' ke saath match kare
+    user: {          
       type: String,
       required: true,
     },
@@ -21,7 +21,7 @@ const reviewSchema = new mongoose.Schema(
   { timestamps: true } // createdAt, updatedAt automatically add hote hain
 );
 
-// ✅ Product Schema
+//  Product Schema
 const productSchema = new mongoose.Schema(
   {
     name: {
@@ -40,7 +40,7 @@ const productSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
-    image_url: {        // ✅ Use consistent image_url key
+    image_url: {        //  Use consistent image_url key
       type: String,
       required: true,
     },
@@ -49,7 +49,7 @@ const productSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-// ✅ Model
+//  Model
 const Product = mongoose.model('Product', productSchema);
 
 export default Product;

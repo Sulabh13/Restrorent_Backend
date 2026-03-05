@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs";
-import supabase from "../config/supabase.js";
+import Admin from "../models/adminModel.js";
 
 
 export const adminSignup = async (req, res) => {
@@ -11,16 +11,7 @@ export const adminSignup = async (req, res) => {
     }
 
     // 1️⃣ Check if admin already exists
-    const { data: existingAdmin, error: fetchError } = await supabase
-      .from("admins")
-      .select("*")
-      .eq("email", email)
-      .maybeSingle(); // ✅ returns null if not found
-
-    if (fetchError) {
-      console.error("Error checking admin:", fetchError.message);
-      return res.status(500).json({ message: "Error checking admin" });
-    }
+    const existingAdmin = await Admin.findOne({ email });
 
     if (existingAdmin) {
       return res.status(400).json({ message: "Admin already exists" });
@@ -29,20 +20,15 @@ export const adminSignup = async (req, res) => {
     // 2️⃣ Hash password
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // 3️⃣ Insert new admin
-    const { data: newAdmin, error: insertError } = await supabase
-      .from("admins")
-      .insert([{ name, email, password: hashedPassword }])
-      .select("*")
-      .maybeSingle();
-
-    if (insertError) {
-      console.error("Insert Error:", insertError.message);
-      return res.status(500).json({ message: "Error inserting admin" });
-    }
+    // 3️⃣ Create new admin
+    const newAdmin = await Admin.create({
+      name,
+      email,
+      password: hashedPassword
+    });
 
     res.status(201).json({
-      id: newAdmin.id,
+      id: newAdmin._id,
       name: newAdmin.name,
       email: newAdmin.email,
       message: "Admin registered successfully",
@@ -63,13 +49,9 @@ export const adminLogin = async (req, res) => {
     }
 
     // 1️⃣ Find admin by email
-    const { data: admin, error: fetchError } = await supabase
-      .from("admins")
-      .select("*")
-      .eq("email", email)
-      .maybeSingle();
+    const admin = await Admin.findOne({ email });
 
-    if (fetchError || !admin) {
+    if (!admin) {
       return res.status(401).json({ message: "Invalid email or password" });
     }
 
@@ -80,7 +62,7 @@ export const adminLogin = async (req, res) => {
     }
 
     res.status(200).json({
-      id: admin.id,
+      id: admin._id,
       name: admin.name,
       email: admin.email,
       message: "Login successful",

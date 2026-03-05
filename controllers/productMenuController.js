@@ -1,4 +1,4 @@
-import { supabase } from "../config/supabase.js";
+import Product from "../models/ProductMenu.js";
 
 // ✅ Create Product
 export const createProduct = async (req, res) => {
@@ -9,25 +9,15 @@ export const createProduct = async (req, res) => {
       return res.status(400).json({ message: "All fields are required" });
     }
 
-    const { data, error } = await supabase
-      .from("products")
-      .insert([
-        {
-          name,
-          description,
-          price,
-          category,
-          image_url,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        },
-      ])
-      .select()
-      .single();
+    const product = await Product.create({
+      name,
+      description,
+      price,
+      category,
+      image_url
+    });
 
-    if (error) throw error;
-
-    res.status(201).json({ message: "Product created successfully", product: data });
+    res.status(201).json({ message: "Product created successfully", product });
   } catch (error) {
     console.error("Create Product Error:", error);
     res.status(500).json({ message: "Failed to create product", error: error.message });
@@ -37,14 +27,8 @@ export const createProduct = async (req, res) => {
 // ✅ Get All Products
 export const getAllProducts = async (req, res) => {
   try {
-    const { data, error } = await supabase
-      .from("products")
-      .select("*")
-      .order("created_at", { ascending: false });
-
-    if (error) throw error;
-
-    res.status(200).json(data);
+    const products = await Product.find().sort({ createdAt: -1 });
+    res.status(200).json(products);
   } catch (error) {
     console.error("Fetch Products Error:", error);
     res.status(500).json({ message: "Failed to fetch products", error: error.message });
@@ -55,14 +39,13 @@ export const getAllProducts = async (req, res) => {
 export const getProductById = async (req, res) => {
   const { id } = req.params;
   try {
-    const { data, error } = await supabase
-      .from("products")
-      .select("*")
-      .eq("id", id)
-      .single();
-
-    if (error) throw error;
-    res.status(200).json(data);
+    const product = await Product.findById(id);
+    
+    if (!product) {
+      return res.status(404).json({ message: "Product not found" });
+    }
+    
+    res.status(200).json(product);
   } catch (error) {
     console.error("Get Product Error:", error);
     res.status(500).json({ message: "Failed to get product", error: error.message });
@@ -75,15 +58,17 @@ export const updateProduct = async (req, res) => {
   const { name, description, price, category, image_url } = req.body;
 
   try {
-    const { data, error } = await supabase
-      .from("products")
-      .update({ name, description, price, category, image_url, updated_at: new Date().toISOString() })
-      .eq("id", id)
-      .select()
-      .single();
+    const product = await Product.findByIdAndUpdate(
+      id,
+      { name, description, price, category, image_url },
+      { new: true, runValidators: true }
+    );
 
-    if (error) throw error;
-    res.status(200).json({ message: "Product updated successfully", product: data });
+    if (!product) {
+      return res.status(404).json({ message: "Product not found" });
+    }
+
+    res.status(200).json({ message: "Product updated successfully", product });
   } catch (error) {
     console.error("Update Product Error:", error);
     res.status(500).json({ message: "Failed to update product", error: error.message });
@@ -94,8 +79,11 @@ export const updateProduct = async (req, res) => {
 export const deleteProduct = async (req, res) => {
   const { id } = req.params;
   try {
-    const { error } = await supabase.from("products").delete().eq("id", id);
-    if (error) throw error;
+    const product = await Product.findByIdAndDelete(id);
+    
+    if (!product) {
+      return res.status(404).json({ message: "Product not found" });
+    }
 
     res.status(200).json({ message: "Product deleted successfully" });
   } catch (error) {
@@ -114,33 +102,24 @@ export const addReviewToProduct = async (req, res) => {
   }
 
   try {
-    // Check if product exists
-    const { data: product, error: productError } = await supabase
-      .from("products")
-      .select("id")
-      .eq("id", id)
-      .single();
+    // Find product
+    const product = await Product.findById(id);
 
-    if (productError || !product) return res.status(404).json({ message: "Product not found" });
+    if (!product) {
+      return res.status(404).json({ message: "Product not found" });
+    }
 
-    // Insert review
-    const { data: review, error: reviewError } = await supabase
-      .from("reviews")
-      .insert([
-        {
-          product_id: id,
-          user: user,
-          rating,
-          comment,
-          created_at: new Date().toISOString(),
-        },
-      ])
-      .select()
-      .single();
+    // Add review to product's reviews array
+    const review = {
+      user,
+      rating,
+      comment
+    };
 
-    if (reviewError) throw reviewError;
+    product.reviews.push(review);
+    await product.save();
 
-    res.status(201).json({ message: "Review added successfully", review });
+    res.status(201).json({ message: "Review added successfully", review: product.reviews[product.reviews.length - 1] });
   } catch (error) {
     res.status(500).json({ message: "Error adding review", error: error.message });
   }
